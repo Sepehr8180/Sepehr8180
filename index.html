@@ -355,7 +355,18 @@
       .progress-btn{position:absolute;top:42px;right:12px;font-size:20px;padding:3px 8px;margin:0;line-height:1.2;min-width:32px;min-height:30px;z-index:2;display:flex;align-items:center;justify-content:center}
       .previous-set{display:block;color:#ffb74d;font-size:10px;line-height:1.4;margin-top:2px;min-height:14px}
       .set-input-wrap{display:flex;flex-direction:column;min-width:0}
-      .progress-legend{display:flex;gap:12px;flex-wrap:wrap;color:#ccc;font-size:12px}
+      .exercise-rest, .exercise-alternatives button {
+      border: 1px solid #555;
+      border-radius: 6px;
+      background: #252525;
+      color: #eee;
+      padding: 6px 9px;
+      cursor: pointer;
+    }
+    .exercise-alternatives { margin: 8px 0; font-size: .85rem; }
+    .exercise-alternatives summary { cursor: pointer; color: #ccc; }
+    .exercise-alternatives li { margin: 8px 0; }
+    .exercise-alternatives small { display: block; color: #bbb; text-align: right; margin-top: 4px; }
       .routine-guide{margin:8px 0 14px;background:#222;border:1px solid #444;border-radius:10px;overflow:hidden}
       .routine-guide summary{cursor:pointer;padding:12px;color:#ffb74d;font-weight:700;list-style-position:inside}
       .routine-guide .guide-content{padding:0 14px 12px;color:#ddd;font-size:14px;line-height:1.8}
@@ -2193,6 +2204,98 @@
       };
 
       // ۲. آرایه زمان‌بندی برنامه‌ها
+      const exerciseGuidelines = {
+        bb_bench: [180,["flat_db_press","همان پرس افقی سینه با دمبل و نیاز بیشتر به کنترل هر دست."],["inc_db_press","وقتی نیمکت تخت یا هالتر در دسترس نیست، زاویهٔ بالاتر سهم بالاسینه را بیشتر می‌کند."]],
+        inc_db_press: [150,["incline_barbell_press","زاویهٔ بالاسینه حفظ می‌شود و مسیر دو دست با هالتر به هم وابسته است."]],
+        arnold_press: [120,["db_shoulder_press","پرس عمودی مشابه، با مسیر ساده‌تر و بدون چرخش آرنولدی."]],
+        db_shoulder_press: [120,["arnold_press","همان الگوی پرس بالای سر با چرخش بیشتر در مسیر حرکت."]],
+        lat_raise: [90,["cable_lat_raise","هدف مشابه برای سرشانهٔ میانی، با کشش کابل در بخش پایین مسیر."]],
+        cable_lat_raise: [90,["lat_raise","همان نشر جانب با دمبل، با مقاومت کمتر در پایین مسیر."]],
+        tricep_push: [90,["db_triceps_kickback","باز کردن آرنج حفظ می‌شود و بیشترین مقاومت نزدیک انتهای حرکت است."]],
+        db_overhead_triceps: [90,["overhead_tricep","همان وضعیت بالای سر برای پشت‌بازو، با مقاومت کابل."]],
+        overhead_tricep: [90,["db_overhead_triceps","همان وضعیت بالای سر با دمبل و بدون نیاز به سیم‌کش."]],
+        bench_dips: [90,["tricep_push","پشت‌بازو حفظ می‌شود و عمق حرکت شانه کمتر است."]],
+        lat_pull: [150,["assisted_pullup","کشش عمودی مشابه با وزنهٔ کمکی. کمک بیشتر حرکت را آسان‌تر می‌کند."]],
+        db_row: [120,["chest_supp_row","کشش افقی مشابه با تکیه‌گاه سینه و نیاز کمتر به تثبیت تنه."],["seated_cable_row","کشش افقی روی سیم‌کش، با اجرای معمولاً دودستی."]],
+        seated_cable_row: [120,["chest_supp_row","کشش افقی مشابه و تکیه‌گاه سینه، مناسب وقتی سیم‌کش اشغال است."],["db_row","کشش افقی با دمبل و اجرای جداگانه برای هر سمت."]],
+        chest_supp_row: [120,["db_row","کشش افقی با دمبل در هر سمت و با تکیه‌گاه کمتر برای تنه."],["seated_cable_row","کشش افقی دودستی روی سیم‌کش."]],
+        facepull: [90,["rear_delt_fly","سرشانهٔ پشتی حفظ می‌شود و مؤلفهٔ چرخش خارجی فیس‌پول کمتر است."]],
+        rear_delt_fly: [90,["facepull","سرشانهٔ پشتی همچنان درگیر است و چرخش خارجی شانه بیشتر می‌شود."]],
+        db_pullover: [90,["straight_arm_pull","کشش لت با آرنج تقریباً ثابت، در حالت ایستاده و با کابل."]],
+        straight_arm_pull: [90,["db_pullover","حرکت از شانه با آرنج تقریباً ثابت حفظ می‌شود و جهت مقاومت تغییر می‌کند."]],
+        ez_curl: [90,["inc_db_curl","خم‌کردن آرنج با دمبل و بازوها عقب‌تر، با کشش بیشتر ابتدای حرکت."]],
+        inc_db_curl: [90,["ez_curl","خم‌کردن آرنج حفظ می‌شود و بازوها کنار تنه قرار می‌گیرند."]],
+        hammer_curl: [90,["rope_hammer_curl","همان گیرش خنثی و الگوی جلو بازو با مقاومت کابل."]],
+        reverse_wrist_curl: [60,["cable_reverse_wrist_curl","بازکردن مچ حفظ می‌شود و کابل جهت مقاومت را عوض می‌کند."]],
+        wrist_curl: [60,["cable_wrist_curl","خم‌کردن مچ حفظ می‌شود و کابل جهت مقاومت را عوض می‌کند."]],
+        farmers_walk: [120,["farmers_hold","بدون نیاز به فضای راه‌رفتن، فشار گرفتن دمبل حفظ می‌شود و بخش راه‌رفتن حذف می‌شود."]],
+        bb_squat: [180,["goblet_squat","الگوی اسکوات حفظ می‌شود و دمبل جلوی بدن سقف بار را محدود می‌کند."],["leg_press","چهارسر و باسن همچنان کار می‌کنند. تکیه‌گاه دستگاه نقش تثبیت تنه را کمتر می‌کند."]],
+        rdl: [180,["db_rdl","همان هیپ‌هینج با دمبل و مسیر آزادتر وزنه کنار پاها."]],
+        db_lunges: [150,["bulgarian_split","تمرین تک‌پا با جای پای ثابت و نیاز بیشتر به تعادل."]],
+        bulgarian_split: [150,["db_lunges","همان تمرکز تک‌پا، با پای عقب روی زمین."]],
+        db_leg_curl: [90,["machine_leg_curl","خم‌کردن زانو با دستگاه، با تثبیت و تنظیم بار ساده‌تر."]],
+        machine_leg_curl: [90,["db_leg_curl","خم‌کردن زانو با دمبل، با بار کمتر و کنترل بیشتر برای نگه‌داشتن دمبل."]],
+        calf_raise: [90,["single_leg_calf_raise","همان بالا آوردن پاشنه، تک‌پا و با نیاز کمتر به بار خارجی."]],
+        lying_leg_raise: [60,["reverse_crunch","جمع کردن لگن با زانوی خم، با اهرم کوتاه‌تر از بالا آوردن پای صاف."]],
+        hanging_leg_raise: [90,["lying_leg_raise","تمرین شکم با بالا آوردن پا، بدون نیاز به آویزان‌شدن یا گیرش."]],
+        plank: [60,["high_plank","همان نگه‌داشتن تنه، با تکیه بر کف دست و آرنج صاف."]],
+        cable_fly: [90,["db_fly","حرکت جمع‌کردن بازوها حفظ می‌شود و مقاومت دمبل در بخش باز مسیر بیشتر است."]],
+      };
+
+      const extraExercises = {
+        flat_db_press: ["Flat Dumbbell Bench Press","bb_bench","8–12 reps"],
+        incline_barbell_press: ["Incline Barbell Bench Press","inc_db_press","8–12 reps"],
+        db_triceps_kickback: ["Dumbbell Triceps Kickback","tricep_push","12–15 reps"],
+        assisted_pullup: ["Assisted Pull-Up","lat_pull","8–12 reps"],
+        rope_hammer_curl: ["Cable Rope Hammer Curl","hammer_curl","10–15 reps"],
+        cable_reverse_wrist_curl: ["Cable Reverse Wrist Curl","reverse_wrist_curl","15–20 reps"],
+        cable_wrist_curl: ["Cable Wrist Curl","wrist_curl","15–20 reps"],
+        farmers_hold: ["Farmer’s Hold","farmers_walk","30–40 sec"],
+        goblet_squat: ["Goblet Squat","bb_squat","10–12 reps"],
+        leg_press: ["Leg Press","bb_squat","8–12 reps"],
+        db_rdl: ["Dumbbell Romanian Deadlift","rdl","8–12 reps"],
+        single_leg_calf_raise: ["Single-Leg Standing Calf Raise","calf_raise","12–20 reps per side"],
+        reverse_crunch: ["Reverse Crunch","lying_leg_raise","12–20 reps"],
+        high_plank: ["High Plank","plank","30–60 sec"],
+        db_fly: ["Dumbbell Fly","cable_fly","12–15 reps"],
+      };
+
+      const estimatedStrengthExercises = new Set([
+        "bb_bench", "inc_db_press", "bb_squat", "rdl", "lat_pull", "seated_cable_row",
+        "chest_supp_row", "db_shoulder_press", "flat_db_press", "incline_barbell_press",
+        "leg_press", "db_rdl",
+      ]);
+
+      function findExercise(id) {
+        const extra = extraExercises[id];
+        const original = Object.values(workoutPrograms).reverse().flatMap(
+          (program) => Object.values(program).flat(),
+        ).find((exercise) => exercise.id === (extra ? extra[1] : id));
+        if (!extra) return original;
+        const [name, , target] = extra;
+        return {
+          id, name, target, sets: original.sets, type: original.type,
+          trackLoad: original.trackLoad, muscles: original.muscles,
+          note: "Use a controlled range and start with a manageable load.",
+        };
+      }
+
+      function getExerciseRest(ex) {
+        const baseId = extraExercises[ex.id]?.[1] ?? ex.id;
+        return exerciseGuidelines[baseId]?.[0] ?? 90;
+      }
+
+      function getRoutineExercises(date, routine, swaps = {}) {
+        return (getActiveWorkoutData(date)[routine] || []).map((original) => {
+          const substitute = swaps[original.id];
+          const valid = exerciseGuidelines[original.id]?.slice(1).some(([id]) => id === substitute);
+          return valid ? { ...findExercise(substitute), sets: original.sets, slotId: original.id }
+            : { ...original, slotId: original.id };
+        });
+      }
+
+      let exerciseSwaps = {};
+
       const programTimeline = [
         { startDate: "1405-04-01", programId: "program_1" },
         { startDate: "1405-05-17", programId: "program_2" },
@@ -2290,17 +2393,7 @@
         Object.values(logs).forEach((data) => {
           if (data.exercises) {
             for (const [exId, sets] of Object.entries(data.exercises)) {
-              let exType = "weight-rep";
-              for (const progKey in workoutPrograms) {
-                const prog = workoutPrograms[progKey];
-                for (const cat in prog) {
-                  const found = prog[cat].find((e) => e.id === exId);
-                  if (found) {
-                    exType = found.type;
-                    break;
-                  }
-                }
-              }
+              const exType = findExercise(exId)?.type ?? "weight-rep";
               sets.forEach((set) => {
                 if (exType === "time") {
                   const totalSec =
@@ -2312,7 +2405,11 @@
                   if (r > (newPrs[exId] || 0)) newPrs[exId] = r;
                 } else {
                   const w = parseFloat(set.w) || 0;
-                  if (w > (newPrs[exId] || 0)) newPrs[exId] = w;
+                  if (exId === "assisted_pullup") {
+                    if (set.w !== "" && set.w != null && Number(set.r) > 0 && Number.isFinite(Number(set.w)) && Number(set.w) >= 0) {
+                      newPrs[exId] = Math.min(Number(set.w), newPrs[exId] ?? Infinity);
+                    }
+                  } else if (w > (newPrs[exId] || 0)) newPrs[exId] = w;
                 }
               });
             }
@@ -2445,7 +2542,7 @@
           if (loadedDay?.bodyWeight)
             document.getElementById("daily-body-weight").value = loadedDay.bodyWeight;
           if (loadedDay?.routine)
-            window.selectRoutine(loadedDay.routine, loadedDay.exercises);
+            window.selectRoutine(loadedDay.routine, loadedDay.exercises, loadedDay.exerciseSwaps);
           saveButton.disabled = false;
         } catch (error) {
           if (version === dayLoadVersion) alert("Could not load this day. Select it again to retry.");
@@ -2478,11 +2575,11 @@
           return;
         }
 
-        const activeData = getActiveWorkoutData(selectedDateStr);
-        const ex = activeData[currentRoutine].find((e) => e.id === exId);
+        const ex = getRoutineExercises(selectedDateStr, currentRoutine, exerciseSwaps).find((e) => e.id === exId);
 
         if (ex && ex.muscles) {
           const activeCard = document.getElementById(`card-${exId}`);
+          if (!activeCard) return;
           activeCard.classList.add("active-ex");
 
           if (activeCard && anatomyContainer) {
@@ -2519,7 +2616,7 @@
           };
           if (warmups[routineType]) return {
             warmup: "۴–۵ دقیقه تردمیل یا دوچرخهٔ سبک و ۲ دقیقه تحرک کنترل‌شدهٔ مفاصل.<br>" +
-              warmups[routineType] + "<br>در ست‌های کاری ۲ تا ۳ تکرار در ذخیره بگذار. استراحت حرکات اصلی ۲–۳ دقیقه و حرکات تک‌مفصلی ۶۰–۹۰ ثانیه.",
+              warmups[routineType] + "<br>در ست‌های کاری ۲ تا ۳ تکرار در ذخیره بگذار. زمان استراحت پیشنهادی روی کارت هر حرکت نوشته شده است.",
             cooldown: "۳ دقیقه راه‌رفتن آرام، سپس " + stretches[routineType] +
               "، ۲۰ تا ۳۰ ثانیه برای هر سمت با شدت ملایم.",
           };
@@ -2544,7 +2641,13 @@
         };
       }
 
-      window.selectRoutine = (routineType, savedExercises = null) => {
+      window.selectRoutine = (routineType, savedExercises, swaps) => {
+        if (savingDay || (loadedDay === undefined && savedExercises === undefined)) return;
+        if (savedExercises === undefined && loadedDay?.routine === routineType) {
+          savedExercises = loadedDay.exercises;
+          swaps = loadedDay.exerciseSwaps;
+        }
+        exerciseSwaps = { ...swaps };
         currentRoutine = routineType;
         document
           .querySelectorAll(".routine-btn")
@@ -2569,12 +2672,11 @@
 
         document.getElementById("btn-save-main").innerText =
           "💾 Save Daily Workout";
-        const activeData = getActiveWorkoutData(selectedDateStr);
-        const exercises = activeData[routineType] || [];
+        const exercises = getRoutineExercises(selectedDateStr, routineType, exerciseSwaps);
         const guideContent = getRoutineGuides(routineType);
         container.innerHTML = `<details class="routine-guide"><summary>Warm-up</summary><div class="guide-content" dir="rtl">${guideContent.warmup}</div></details>`;
 
-        exercises.forEach((ex, idx) => {
+        exercises.forEach((ex) => {
           let setInputsHtml = "";
           const savedSets =
             savedExercises && savedExercises[ex.id]
@@ -2582,7 +2684,7 @@
               : [];
           const currentPr = globalPrs[ex.id] || 0;
 
-          let prText = `🏆 PR: ${currentPr} kg`;
+          let prText = ex.id === "assisted_pullup" ? `Least assistance: ${globalPrs[ex.id] ?? "—"} kg` : `🏆 PR: ${currentPr} kg`;
           if (ex.type === "rep-only") prText = `🏆 PR: ${currentPr} reps`;
           if (ex.type === "time") {
             const m = Math.floor(currentPr / 60);
@@ -2622,12 +2724,25 @@
               setInputsHtml += `
                                   <div class="set-row">
                                       <span>Set ${s}</span>
-                                      <div class="set-input-wrap"><input type="number" id="w-${ex.id}-${s}" placeholder="kg" value="${savedW}"><small class="previous-set">Last: ${prior ? `${prior.w||"—"} kg` : "—"}</small></div>
+                                      <div class="set-input-wrap"><input type="number" id="w-${ex.id}-${s}" placeholder="${ex.id === "assisted_pullup" ? "kg assistance" : "kg"}" value="${savedW}"><small class="previous-set">Last: ${prior ? `${prior.w||"—"} kg` : "—"}</small></div>
                                       <div class="set-input-wrap"><input type="number" id="r-${ex.id}-${s}" placeholder="reps" value="${savedR}"><small class="previous-set">Last: ${prior ? `${prior.r||"—"} reps` : "—"}</small></div>
                                   </div>
                               `;
             }
           }
+
+          const options = (exerciseGuidelines[ex.slotId]?.slice(1) ?? []).filter(
+            ([id]) => id !== ex.id && !exercises.some((other) => other.id === id),
+          );
+          const original = ex.slotId !== ex.id ? findExercise(ex.slotId) : null;
+          const alternatives = options.length || original ? `
+            <details class="exercise-alternatives" onclick="event.stopPropagation()">
+              <summary>Exercise alternatives</summary>
+              ${original ? `<button type="button" onclick="window.swapExercise('${ex.slotId}', '${ex.slotId}')">Return to ${original.name}</button>` : ""}
+              <ol>${options.map(([id, comparison]) => `
+                <li><button type="button" onclick="window.swapExercise('${ex.slotId}', '${id}')">${findExercise(id).name}</button>
+                <small dir="rtl">${comparison}</small></li>`).join("")}</ol>
+            </details>` : "";
 
           container.innerHTML += `
                           <div class="exercise-card" id="card-${ex.id}" onclick="window.updateAnatomyMap('${ex.id}')">
@@ -2639,30 +2754,55 @@
                                   <span class="ex-target">🎯 Target: ${ex.target}</span>
                                   <span class="pr-info">${prText}</span>
                               </div>
+                              <button type="button" class="exercise-rest" onclick="event.stopPropagation(); window.openTimer(${getExerciseRest(ex)})">Rest · ${getExerciseRest(ex)} s</button>
                               ${setInputsHtml}
+                              ${alternatives}
                               <div class="ex-note">💡 Focus: ${ex.note}</div>
-                              <button type="button" class="progress-btn" onclick="event.stopPropagation(); window.openExerciseProgress('${ex.id}','${ex.name.replace(/'/g, "\\'")}')" aria-label="Exercise progress chart" title="Exercise progress chart">📈</button>
+                              <button type="button" class="progress-btn" onclick="event.stopPropagation(); window.openExerciseProgress('${ex.id}', this.closest('.exercise-card').querySelector('.ex-title').textContent, '${ex.type}', ${estimatedStrengthExercises.has(ex.id)}, ${Boolean(ex.trackLoad)})" aria-label="Exercise progress chart" title="Exercise progress chart">📈</button>
                           </div>
                       `;
 
-          if (idx === 0 && !savedExercises) {
-            setTimeout(() => window.updateAnatomyMap(ex.id), 100);
-          }
+
         });
 
         container.innerHTML += `<details class="routine-guide"><summary>Cool-down</summary><div class="guide-content" dir="rtl">${guideContent.cooldown}</div></details>`;
 
-        if (savedExercises) {
-          const firstKey = Object.keys(savedExercises)[0];
-          if (firstKey)
-            setTimeout(() => window.updateAnatomyMap(firstKey), 100);
-        }
+        const firstExercise = exercises.find((exercise) => savedExercises?.[exercise.id]?.length) ?? exercises[0];
+        if (firstExercise) window.updateAnatomyMap(firstExercise.id);
       };
+
+      window.swapExercise = (slotId, id) => {
+        if (savingDay || loadedDay === undefined) return;
+        const exercises = getRoutineExercises(selectedDateStr, currentRoutine, exerciseSwaps);
+        const current = exercises.find((exercise) => exercise.slotId === slotId);
+        if (!current || exercises.some((exercise) => exercise.id === id)) return;
+        const drafts = Object.fromEntries(exercises.map((exercise) => [
+          exercise.id, readExerciseSets(exercise, true),
+        ]));
+        if (drafts[current.id].some((set) => Object.values(set).some((value) => value !== ""))) {
+          alert("Clear the entries on this card before replacing it.");
+          return;
+        }
+        const swaps = { ...exerciseSwaps };
+        if (slotId === id) delete swaps[slotId];
+        else swaps[slotId] = id;
+        window.selectRoutine(currentRoutine, drafts, swaps);
+        window.updateAnatomyMap(id);
+      };
+
+      function readExerciseSets(ex, keepEmpty = false) {
+        const fields = ex.type === "time" ? (ex.trackLoad ? ["min", "sec", "w"] : ["min", "sec"])
+          : ex.type === "rep-only" ? ["r"] : ["w", "r"];
+        return Array.from({ length: ex.sets }, (_, index) =>
+          Object.fromEntries(fields.map((field) => [
+            field, document.getElementById(`${field}-${ex.id}-${index + 1}`).value,
+          ])),
+        ).filter((set) => keepEmpty || Object.values(set).some((value) => value !== ""));
+      }
 
       // تابع نمایش اطلاعات هر حرکت در مودال به همراه پخش ویدیو اختصاصی
       window.openExerciseInfo = (exId) => {
-        const activeData = getActiveWorkoutData(selectedDateStr);
-        const ex = activeData[currentRoutine].find((e) => e.id === exId);
+        const ex = getRoutineExercises(selectedDateStr, currentRoutine, exerciseSwaps).find((e) => e.id === exId);
 
         if (ex) {
           document.getElementById("info-modal-title").innerText = ex.name;
@@ -2714,31 +2854,9 @@
             exercises: {},
           };
 
-          const activeData = getActiveWorkoutData(selectedDateStr);
-          const exercises = activeData[currentRoutine] || [];
-
-          exercises.forEach((ex) => {
-            logData.exercises[ex.id] = [];
-            const priorDate = savedDatesList.filter(d => d < selectedDateStr && window.workoutLogHistory[d]?.exercises?.[ex.id]).sort().pop();
-            const priorSets = priorDate ? (window.workoutLogHistory[priorDate].exercises[ex.id] || []) : [];
-            for (let s = 1; s <= ex.sets; s++) {
-              const prior = priorSets[s-1];
-              const priorLabel = ex.type === "time" ? (prior ? `${prior.min||0}m ${prior.sec||0}s` : "—") : ex.type === "rep-only" ? (prior ? `${prior.r||"—"} reps` : "—") : (prior ? `${prior.w||"—"} kg × ${prior.r||"—"} reps` : "—");
-              if (ex.type === "time") {
-                const min = document.getElementById(`min-${ex.id}-${s}`).value;
-                const sec = document.getElementById(`sec-${ex.id}-${s}`).value;
-                const w = ex.trackLoad ? document.getElementById(`w-${ex.id}-${s}`).value : "";
-                if (min || sec || w) logData.exercises[ex.id].push(w ? { min, sec, w } : { min, sec });
-              } else if (ex.type === "rep-only") {
-                const r = document.getElementById(`r-${ex.id}-${s}`).value;
-                if (r) logData.exercises[ex.id].push({ r: r });
-              } else {
-                const w = document.getElementById(`w-${ex.id}-${s}`).value;
-                const r = document.getElementById(`r-${ex.id}-${s}`).value;
-                if (w || r) logData.exercises[ex.id].push({ w: w, r: r });
-              }
-            }
-          });
+          const exercises = getRoutineExercises(selectedDateStr, currentRoutine, exerciseSwaps);
+          if (Object.keys(exerciseSwaps).length) logData.exerciseSwaps = { ...exerciseSwaps };
+          for (const ex of exercises) logData.exercises[ex.id] = readExerciseSets(ex);
 
           await saveDay(selectedDateStr, logData);
           renderCalendar();
@@ -2877,8 +2995,7 @@
               exportText += `⚖️ وزن بدن: ${log.data.bodyWeight} kg\n`;
             exportText += `💪 روتین تمرینی: ${log.data.routine}\n`;
 
-            const activeData = getActiveWorkoutData(log.date);
-            const exercisesForRoutine = activeData[log.data.routine] || [];
+            const exercisesForRoutine = getRoutineExercises(log.date, log.data.routine, log.data.exerciseSwaps);
 
             if (log.data.exercises) {
               let loggedExIds = Object.keys(log.data.exercises);
@@ -3008,18 +3125,14 @@
         menu.style.display = menu.style.display === "flex" ? "none" : "flex";
       };
 
-      window.openTimer = () => {
+      window.openTimer = (restSeconds) => {
         document.getElementById("fab-menu").style.display = "none";
         document.getElementById("timer-widget").style.display = "block";
 
-        if (!isTimerRunning && remainingSeconds <= 0) {
-          timerDefaultSeconds = 60;
-          if (window.currentActiveExId) {
-            const activeData = getActiveWorkoutData(selectedDateStr);
-            const ex = activeData[currentRoutine]?.find((e) => e.id === window.currentActiveExId);
-            const largeMuscles = ["m-chest", "m-lats", "m-quads", "m-hamstrings", "m-glutes", "m-lower-back"];
-            if (ex && ex.muscles?.primary?.some((m) => largeMuscles.includes(m))) timerDefaultSeconds = 90;
-          }
+        if (!isTimerRunning && (restSeconds || remainingSeconds <= 0)) {
+          const activeExercise = getRoutineExercises(selectedDateStr, currentRoutine, exerciseSwaps)
+            .find((ex) => ex.id === window.currentActiveExId);
+          timerDefaultSeconds = restSeconds ?? (activeExercise ? getExerciseRest(activeExercise) : 60);
           remainingSeconds = timerDefaultSeconds;
           persistTimerState();
         }
@@ -3100,8 +3213,7 @@
           return "کاربر هنوز برنامه‌ای برای امروز انتخاب نکرده یا در روز استراحت است.";
         }
 
-        const activeData = getActiveWorkoutData(selectedDateStr) || {};
-        const exercises = activeData[currentRoutine] || [];
+        const exercises = getRoutineExercises(selectedDateStr, currentRoutine, exerciseSwaps);
         let context = `وضعیت تمرین انتخاب‌شده برای تاریخ ${selectedDateStr} (برنامه ${currentRoutine}):\n`;
         context += "برای هر حرکت، تعداد ست کل، ست‌های ثبت‌شده و باقی‌مانده را در نظر بگیر. اگر ست‌هایی باقی مانده‌اند، توصیه‌ها را متناسب با ادامهٔ همان تمرین بده.\n";
 
@@ -3277,38 +3389,92 @@
   <div id="exercise-progress-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:3000;align-items:center;justify-content:center;padding:14px;box-sizing:border-box">
   <div class="card" style="width:100%;max-width:650px;max-height:90vh;overflow:auto">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="exercise-progress-title">پیشرفت حرکت</h2><button onclick="window.closeExerciseProgress()" style="background:#444;color:white;border:0;border-radius:8px;padding:8px 12px">✕</button></div>
-    <div class="progress-legend"><span><i class="legend-dot" style="background:#ff9800"></i>Weight (kg)</span><span><i class="legend-dot" style="background:#42a5f5"></i>Reps</span><span><i class="legend-dot" style="background:#66bb6a"></i>Volume</span></div>
+    <p id="exercise-progress-method" dir="rtl" style="color:#bbb;font-size:.85rem" hidden></p>
     <div class="chart-container"><canvas id="exerciseProgressChart"></canvas></div>
     <p id="exercise-progress-empty" style="display:none;color:#aaa;text-align:center">برای این حرکت هنوز داده‌ی ثبت‌شده‌ای وجود ندارد.</p>
   </div>
 </div>
 <script>
 window.closeExerciseProgress = () => { document.getElementById('exercise-progress-modal').style.display='none'; if(window.exerciseProgressChart){window.exerciseProgressChart.destroy();window.exerciseProgressChart=null;} };
-window.openExerciseProgress = (exId, exName) => {
-  const rows=[];
-  Object.keys(window.workoutLogHistory||{}).sort().forEach(date=>{
-    const sets=window.workoutLogHistory[date]?.exercises?.[exId]||[];
-    sets.forEach((set,i)=>{const w=parseFloat(set.w),r=parseFloat(set.r);if(Number.isFinite(w)&&Number.isFinite(r)&&w>=0&&r>0)rows.push({date:date.slice(5),set:i+1,w,r,v:w*r});});
+window.openExerciseProgress = (exerciseId, name, type, estimateStrength, trackLoad) => {
+  const rows = [];
+  const isTimed = type === "time";
+  const showsWeight = trackLoad || type === "weight-rep";
+  const assisted = exerciseId === "assisted_pullup";
+  const numeric = (value) => value == null || value === "" ? NaN : Number(value);
+
+  for (const [date, day] of Object.entries(window.workoutLogHistory || {}).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [index, set] of (day.exercises?.[exerciseId] || []).entries()) {
+      const weight = numeric(set.w);
+      const duration = Number(set.min || 0) * 60 + Number(set.sec || 0);
+      const reps = numeric(set.r);
+      const performance = isTimed ? duration : reps;
+      if (!Number.isFinite(performance) || performance <= 0) continue;
+      const load = Number.isFinite(weight) && weight >= 0 ? weight : null;
+      const validEstimate = estimateStrength && load > 0 && Number.isInteger(reps) && reps <= 10;
+      rows.push({
+        label: `${date} · ست ${index + 1}`,
+        load,
+        performance,
+        estimate: validEstimate ? Math.round(10 * (reps === 1 ? load : load * (1 + reps / 30))) / 10 : null,
+        volume: showsWeight && !isTimed && !assisted && load !== null ? load * reps : null,
+      });
+    }
+  }
+
+  document.getElementById("exercise-progress-title").textContent = "📈 " + name;
+  document.getElementById("exercise-progress-modal").style.display = "flex";
+  document.getElementById("exercise-progress-empty").style.display = rows.length ? "none" : "block";
+  const method = document.getElementById("exercise-progress-method");
+  method.hidden = !estimateStrength || !rows.length;
+  method.textContent = rows.some((row) => row.estimate !== null)
+    ? "e1RM با فرمول Epley برای ست‌های ۱ تا ۱۰ تکراری محاسبه می‌شود. برای مقایسه، فرم و میزان تلاش مشابه را در نظر بگیر."
+    : "برای برآورد e1RM، یک ست ۱ تا ۱۰ تکراری با وزنهٔ ثبت‌شده لازم است.";
+  if (window.exerciseProgressChart) {
+    window.exerciseProgressChart.destroy();
+    window.exerciseProgressChart = null;
+  }
+  if (!rows.length) return;
+
+  const performanceLabel = isTimed ? "Time (s)" : "Reps";
+  const weightLabel = trackLoad ? "Weight per hand (kg)" : assisted ? "Assistance (kg)" : "Weight (kg)";
+  const hasWeight = showsWeight && rows.some((row) => row.load !== null);
+  const datasets = [{
+    label: performanceLabel, data: rows.map((row) => row.performance),
+    borderColor: hasWeight ? "rgba(66,165,245,.42)" : "#42a5f5",
+    yAxisID: "performance", pointRadius: 2, order: 1,
+  }];
+  if (hasWeight) datasets.push({
+    label: weightLabel, data: rows.map((row) => row.load),
+    borderColor: "rgba(255,152,0,.45)", yAxisID: "load", pointRadius: 2, order: 1,
   });
-  document.getElementById('exercise-progress-title').textContent='📈 '+exName;
-  document.getElementById('exercise-progress-modal').style.display='flex';
-  document.getElementById('exercise-progress-empty').style.display=rows.length?'none':'block';
-  if(window.exerciseProgressChart){window.exerciseProgressChart.destroy();window.exerciseProgressChart=null;}
-  if(!rows.length)return;
-  const labels=rows.map(x=>x.date+' · ست '+x.set);
-  window.exerciseProgressChart=new Chart(document.getElementById('exerciseProgressChart').getContext('2d'),{
-    type:'line',data:{labels,datasets:[
-      {label:'Weight (kg)',data:rows.map(x=>x.w),borderColor:'#ff9800',yAxisID:'y',tension:.2,pointRadius:0,pointHoverRadius:4},
-      {label:'Reps',data:rows.map(x=>x.r),borderColor:'#42a5f5',yAxisID:'y1',tension:.2,pointRadius:0,pointHoverRadius:4},
-      {label:'Volume',data:rows.map(x=>x.v),borderColor:'rgba(102,187,106,0.42)',backgroundColor:'rgba(102,187,106,0.055)',borderWidth:1.5,yAxisID:'y2',tension:.3,pointRadius:0,pointHoverRadius:3,fill:true}
-    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#eee'}}},scales:{
-      x:{ticks:{color:'#aaa',maxRotation:60,minRotation:35},grid:{display:false}},
-      y:{type:'linear',position:'left',title:{display:true,text:'Weight (kg)',color:'#ff9800'},ticks:{color:'#ff9800'},grid:{color:'#333'}},
-      y1:{type:'linear',position:'right',title:{display:true,text:'Reps',color:'#42a5f5'},ticks:{color:'#42a5f5'},grid:{drawOnChartArea:false}},
-      y2:{type:'linear',display:false,position:'right',title:{display:true,text:'Volume',color:'#66bb6a'}}
-    }}
+  if (rows.some((row) => row.estimate !== null)) datasets.push({
+    label: "Estimated 1RM (kg)", data: rows.map((row) => row.estimate),
+    borderColor: "#f4dc72", backgroundColor: "#f4dc72", borderWidth: 3,
+    yAxisID: "load", pointRadius: 3, spanGaps: true, order: 0,
+  });
+  if (rows.some((row) => row.volume !== null)) datasets.push({
+    label: "Volume (kg × reps)", data: rows.map((row) => row.volume),
+    borderColor: "rgba(102,187,106,.42)", yAxisID: "volume", hidden: true, order: 2,
+  });
+
+  window.exerciseProgressChart = new Chart(document.getElementById("exerciseProgressChart"), {
+    type: "line",
+    data: { labels: rows.map((row) => row.label), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#eee" } } },
+      scales: {
+        x: { ticks: { color: "#aaa", maxRotation: 60 }, grid: { display: false } },
+        load: { type: "linear", display: hasWeight, position: "left", title: { display: true, text: weightLabel } },
+        performance: { type: "linear", position: hasWeight ? "right" : "left", title: { display: true, text: performanceLabel }, grid: { drawOnChartArea: !hasWeight } },
+        volume: { type: "linear", display: false },
+      },
+    },
   });
 };
+
 </script>
 </body>
 </html>
