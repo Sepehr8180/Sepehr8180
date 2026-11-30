@@ -163,6 +163,25 @@ async function backupFirestore(headers, snapshot) {
   }
   await commit();
   // Publishing the manifest last makes a partially written run ineligible for restore.
+  for (const collection of collections) {
+    const expected = snapshot[collection];
+    let verified = 0;
+    let pageToken;
+    do {
+      const url = new URL(firestore + "/supabase_backups/" + id + "/" + collection);
+      if (pageToken) url.searchParams.set("pageToken", pageToken);
+      const page = await requestJson(url, { headers });
+      for (const doc of page.documents ?? []) {
+        const name = doc.name.split("/").at(-1);
+        if (!Object.hasOwn(expected, name) || canonical(decodeFields(doc.fields ?? {})) !== canonical(expected[name])) {
+          throw new Error("Backup content verification failed");
+        }
+        verified++;
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+    if (verified !== counts[collection]) throw new Error("Backup count verification failed");
+  }
   await add(root, {
     source: { stringValue: "supabase" },
     createdAt: { timestampValue: createdAt },
@@ -171,6 +190,13 @@ async function backupFirestore(headers, snapshot) {
   });
   await commit();
   return { id, createdAt, counts };
+}
+
+function canonical(value) {
+  return JSON.stringify(value, (_, item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+  });
 }
 
 function documentCounts(snapshot) {
