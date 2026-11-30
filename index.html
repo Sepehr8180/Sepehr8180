@@ -407,6 +407,18 @@
         box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
         font-weight: bold;
       }
+      #workout-backup {
+        margin-top: 10px;
+        padding: 5px 10px;
+        font-size: 12px;
+        color: var(--text-color);
+        background: #303030;
+        border: 1px solid #666;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #workout-backup:disabled { opacity: 0.6; cursor: wait; }
+      #workout-backup-status { margin: 6px 0 0; font-size: 12px; }
     </style>
   </head>
   <body>
@@ -415,7 +427,6 @@
         <p id="workout-sync-status" role="status" hidden></p>
         <button type="button" id="workout-retry" hidden>Retry connection</button>
         <button type="button" id="workout-import" hidden>Import existing Firebase data</button>
-        <button type="button" id="workout-backup" hidden>Back up to Firebase</button>
       </div>
     </section>
     <div class="container" id="workout-app" hidden>
@@ -950,6 +961,8 @@
         >
           Copy Workout History 📋
         </button>
+        <button type="button" id="workout-backup" hidden>Back up to Firebase</button>
+        <p id="workout-backup-status" role="status" hidden></p>
       </div>
     </div>
 
@@ -1361,7 +1374,12 @@
 
       async function runTransfer(button, action) {
         button.disabled = true;
-        showSyncStatus(action === "import" ? "Importing from Firebase…" : "Backing up to Firebase…");
+        const status = action === "backup" ? document.getElementById("workout-backup-status") : syncStatus;
+        const showTransferStatus = (message) => {
+          status.hidden = false;
+          status.textContent = message;
+        };
+        showTransferStatus(action === "import" ? "Importing from Firebase…" : "Backing up to Firebase…");
         try {
           const result = await workoutRequest(action);
           if (action === "import") {
@@ -1369,10 +1387,10 @@
             if (!workoutApp.hidden) showSyncStatus(`Imported ${summarizeCounts(result.counts)}.`);
           } else {
             const date = new Date(result.createdAt).toLocaleString();
-            showSyncStatus(`Firebase backup saved on ${date} (${summarizeCounts(result.counts)}).`);
+            showTransferStatus(`Firebase backup saved on ${date} (${summarizeCounts(result.counts)}).`);
           }
         } catch (error) {
-          showSyncStatus(error.code === "firebase_setup"
+          showTransferStatus(error.code === "firebase_setup"
             ? "Firebase server access needs to be configured."
             : "Transfer failed. Please retry.");
         } finally {
@@ -1970,12 +1988,210 @@
             },
           ],
         },
+        program_3: {
+          push: [
+            {
+              id: "bb_bench",
+              name: "Barbell Bench Press",
+              sets: 3, target: "6–10 reps", type: "weight-rep",
+              note: "Slow eccentric, pause on chest (RIR 1-2).",
+              infoDesc: "نکته فاز سنگین پرس سینه: در این برنامه سرعت پایین آوردن (اکسنتریک) را کنترل کنید، روی سینه مکث کوتاهی داشته باشید و سپس با قدرت هالتر را پرس کنید.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/29/videos/full_1080p.mp4",
+              muscles: {"primary":["m-chest"],"secondary":["m-delts-front","m-triceps"]},
+            },
+            {
+              id: "inc_db_press",
+              name: "Incline Dumbbell Press",
+              sets: 3, target: "8–12 reps", type: "weight-rep",
+              note: "Focus on upper chest volume. 90s rest.",
+              infoDesc: "نکته بالاسینه دمبل: وقتی دمبل‌ها را پایین می‌آورید، کشش عمیقی در بالای سینه احساس کنید. آرنج‌ها به جای اینکه کاملاً باز باشند، با زاویه ۴۵ درجه به بدن نزدیک باشند.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/111/videos/full_1080p.mp4",
+              muscles: {"primary":["m-chest"],"secondary":["m-delts-front"]},
+            },
+            {
+              id: "arnold_press",
+              name: "Dumbbell Arnold Press",
+              sets: 2, target: "10–12 reps", type: "weight-rep",
+              note: "Use a controlled, comfortable rotation.",
+              infoDesc: "نکته پرس آرنولدی: در پایین‌ترین نقطه کف دست‌ها باید به سمت صورت باشند. همزمان با بالا بردن، دست‌ها را بچرخانید تا در بالاترین نقطه کف دست‌ها رو به بیرون قرار بگیرند.",
+              infoVideo: "https://dl.mrgym.ir/mrgym-media/Arnold-Dumbbell-Press.mp4",
+              muscles: {"primary":["m-delts-front"],"secondary":["m-triceps"]},
+            },
+            {
+              id: "lat_raise",
+              name: "Lateral Raises (Dumbbell)",
+              sets: 3, target: "12–20 reps", type: "weight-rep",
+              note: "Strict form, no swinging.",
+              infoDesc: "نکته نشر جانب: آرنج‌ها را کمی خم نگه دارید و هرگز دست‌ها را بالاتر از سطح شانه نیاورید. از تاب دادن بدن برای بالا بردن وزنه‌ها جداً خودداری کنید.",
+              infoVideo: "https://dl.mrgym.ir/mrgym-media/Dumbbell-Lateral-Raise.mp4",
+              muscles: {"primary":["m-delts-front","m-delts-rear"],"secondary":[]},
+            },
+            {
+              id: "tricep_push",
+              name: "Rope Pushdown",
+              sets: 3, target: "10–15 reps", type: "weight-rep",
+              note: "Rope pushdown for combined triceps growth.",
+              infoDesc: "نکته پشت بازو طناب: در پایین‌ترین بخش حرکت، مچ دست‌ها را به سمت بیرون و پایین بچرخانید تا عضله پشت بازو تا بیشترین حد ممکن منقبض شود.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/295/videos/full_1080p.mp4",
+              muscles: {"primary":["m-triceps"],"secondary":[]},
+            },
+            {
+              id: "db_overhead_triceps",
+              name: "Overhead Dumbbell Triceps Extension",
+              sets: 2, target: "10–15 reps", type: "weight-rep",
+              note: "Keep wrists neutral and elbows steady.",
+              muscles: {"primary":["m-triceps"],"secondary":[]},
+            },
+          ],
+          pull: [
+            {
+              id: "lat_pull",
+              name: "Lat Pulldown",
+              sets: 3, target: "8–12 reps", type: "weight-rep",
+              note: "Drive elbows down into your pockets.",
+              infoDesc: "نکته لت سیم‌کش (قدرتی): تصور کنید می‌خواهید آرنج‌هایتان را در جیب‌های شلوارتان فرو کنید. این تصویرسازی ذهنی باعث می‌شود فشار کاملاً از روی بازوها به زیربغل منتقل شود.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/211/videos/full_720p.mp4",
+              muscles: {"primary":["m-lats"],"secondary":["m-biceps"]},
+            },
+            {
+              id: "db_row",
+              name: "One-Arm Dumbbell Row",
+              sets: 2, target: "10–12 reps per side", type: "weight-rep",
+              note: "Use the same load and rep target on both sides.",
+              infoDesc: "نکته زیربغل دمبل تک دست: کمر باید کاملاً صاف و موازی با زمین باشد. دمبل را به صورت هلالی به سمت لگن یا زیر شکم خود بکشید تا بهترین انقباض را در زیربغل حس کنید.",
+              infoVideo: "https://dl.mrgym.ir/mrgym-media/One-Arm-Dumbbell-Row.mp4",
+              muscles: {"primary":["m-lats"],"secondary":["m-biceps","m-traps","m-lower-back"]},
+            },
+            {
+              id: "seated_cable_row",
+              name: "Seated Cable Row",
+              sets: 2, target: "10–12 reps", type: "weight-rep",
+              note: "Keep the torso steady and let the shoulder blades move with control.",
+              muscles: {"primary":["m-lats","m-traps"],"secondary":["m-biceps"]},
+            },
+            {
+              id: "facepull",
+              name: "Face Pulls (Cable)",
+              sets: 2, target: "12–15 reps", type: "weight-rep",
+              note: "Crucial for shoulder health and posture.",
+              infoDesc: "نکته فیس پول (اصلاح وضعیت): یکی از بهترین حرکات برای رفع قوز کمر و سلامت شانه است. هنگام کشیدن طناب به عقب، سعی کنید بازوها هم‌سطح شانه‌ها قرار بگیرند.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/138/videos/full_720p.mp4",
+              muscles: {"primary":["m-delts-rear","m-traps"],"secondary":["m-lats"]},
+            },
+            {
+              id: "ez_curl",
+              name: "EZ-Bar Bicep Curls",
+              sets: 2, target: "8–12 reps", type: "weight-rep",
+              note: "Strict form. Take the last set to failure.",
+              infoDesc: "نکته جلو بازو هالتر (قدرتی): فرم حرکت را کاملاً حفظ کنید. در آخرین ست می‌توانید برای رسیدن به ناتوانی، در دو تکرار آخر کمی از تکنیک تقلب (Cheating) و تاب دادن ملایم استفاده کنید.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/136/videos/full_720p.mp4",
+              muscles: {"primary":["m-biceps"],"secondary":["m-forearms"]},
+            },
+            {
+              id: "hammer_curl",
+              name: "Hammer Curls",
+              sets: 2, target: "10–12 reps", type: "weight-rep",
+              note: "Targets the brachialis. Last set to failure.",
+              infoDesc: "نکته جلو بازو چکشی (پایانی): این حرکت عضله بازویی (Brachialis) که زیر عضله دوسر قرار دارد را هدف قرار می‌دهد و باعث ضخیم‌تر به نظر رسیدن بازوها از نمای روبرو می‌شود.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/158/videos/full_720p.mp4",
+              muscles: {"primary":["m-biceps","m-forearms"],"secondary":[]},
+            },
+            {
+              id: "reverse_wrist_curl",
+              name: "Reverse Wrist Curl",
+              sets: 1, target: "15–20 reps", type: "weight-rep",
+              note: "Support the forearms and use a light load.",
+              muscles: {"primary":["m-forearms"],"secondary":[]},
+            },
+            {
+              id: "farmers_walk",
+              name: "Farmer's Walk",
+              sets: 1, target: "30–40 sec", type: "time",
+              trackLoad: true,
+              note: "Record the weight per hand. Stop when your grip or posture starts to slip.",
+              muscles: {"primary":["m-forearms"],"secondary":["m-traps","m-abs"]},
+            },
+          ],
+          legs: [
+            {
+              id: "bb_squat",
+              name: "Barbell Back Squat",
+              sets: 3, target: "8–10 reps", type: "weight-rep",
+              note: "The core leg movement. Keep form tight on heavy weight.",
+              infoDesc: "نکته اسکات هالتر (افزایش رکورد): در ست‌های سنگین، نفس کشیدن حیاتی است. قبل از پایین رفتن یک نفس عمیق شکمی بکشید (مانور والسالوا) تا هسته بدن سفت شود و در هنگام بالا آمدن بازدم کنید.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/26/videos/full_1080p.mp4",
+              muscles: {"primary":["m-quads","m-glutes"],"secondary":["m-hamstrings","m-lower-back"]},
+            },
+            {
+              id: "rdl",
+              name: "Romanian Deadlift (RDL)",
+              sets: 2, target: "8–12 reps", type: "weight-rep",
+              note: "Focus on hip hinge and extension.",
+              infoDesc: "نکته ددلیفت رومانیایی: زانوها فقط به مقدار بسیار کمی خم می‌شوند. حرکت اصلی شامل هل دادن لگن به سمت عقب است. هالتر باید در تمام طول حرکت مماس با ساق و ران پاهای شما بالا و پایین برود.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/292/videos/full_1080p.mp4",
+              muscles: {"primary":["m-hamstrings","m-glutes"],"secondary":["m-lower-back"]},
+            },
+            {
+              id: "db_lunges",
+              name: "Dumbbell Lunges",
+              sets: 2, target: "10 reps per leg", type: "weight-rep",
+              note: "Boosts balance and endurance.",
+              infoDesc: "نکته لانگز با دمبل: قدم‌ها را طوری بردارید که در پایین‌ترین حالت حرکت، هر دو زانوی جلو و عقب زاویه‌ای در حدود ۹۰ درجه بسازند. بالاتنه را کاملاً عمود نگه دارید.",
+              infoVideo: "https://dl.mrgym.ir/mrgym-media/Dumbbell-Lunges.mp4",
+              muscles: {"primary":["m-quads","m-glutes"],"secondary":["m-hamstrings"]},
+            },
+            {
+              id: "machine_leg_curl",
+              name: "Machine Leg Curl",
+              sets: 2, target: "12–15 reps", type: "weight-rep",
+              note: "If the machine is unavailable, substitute dumbbell leg curls for the same sets and reps. Compare loads only within the same variation.",
+              infoDesc: "نکته پشت پا دستگاه نشسته/خوابیده: در هنگام انقباض مفصل زانو، لگن خود را محکم به تشک صندلی فشار دهید تا از بلند شدن کمر و تقلب در انجام حرکت جلوگیری شود.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/236/videos/full_1080p.mp4",
+              muscles: {"primary":["m-hamstrings"],"secondary":["m-calves"]},
+            },
+            {
+              id: "calf_raise",
+              name: "Standing Calf Raises",
+              sets: 3, target: "12–20 reps", type: "weight-rep",
+              note: "Go heavy. Pause at top, full stretch at bottom.",
+              infoDesc: "نکته ساق پا دستگاه (سنگین): وزنه‌های سنگین‌تری انتخاب کنید. در نقطه پایین اجازه دهید تاندون آشیل به خوبی کشیده شود و به هیچ‌وجه از حالت فنری برای پرتاب وزنه به بالا استفاده نکنید.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/81/videos/full_1080p.mp4",
+              muscles: {"primary":["m-calves"],"secondary":[]},
+            },
+            {
+              id: "lying_leg_raise",
+              name: "Lying Leg Raises",
+              sets: 2, target: "12–20 reps", type: "rep-only",
+              note: "Don’t let feet touch the floor.",
+              infoDesc: "نکته زیرشکم خوابیده: مهم‌ترین قانون این است که قسمت پایینی کمر شما باید در تمام طول حرکت کاملاً به زمین چسبیده باشد. پاها در پایین رفتن نباید زمین را لمس کنند.",
+              infoVideo: "https://dl.mrgym.ir/mrgym-media/Lying-Leg-Raises.mp4",
+              muscles: {"primary":["m-abs"],"secondary":["m-quads"]},
+            },
+            {
+              id: "plank",
+              name: "Plank",
+              sets: 2, target: "30–60 sec", type: "time",
+              note: "Keep ribs and hips steady. Stop when you can no longer keep your position.",
+              infoDesc: "نکته پلانک پیشرفته: اگر نگه داشتن وزن بدن برایتان آسان شده، می‌توانید از یک یار تمرینی بخواهید یک صفحه وزنه روی قسمت بالایی پشت شما قرار دهد تا مقاومت افزایش یابد.",
+              infoVideo: "https://app-media-r2.fitbod.me/v2/270/videos/full_1080p.mp4",
+              muscles: {"primary":["m-abs"],"secondary":["m-obliques","m-lower-back"]},
+            },
+            {
+              id: "wrist_curl",
+              name: "Wrist Curl",
+              sets: 1, target: "15–20 reps", type: "weight-rep",
+              note: "Support the forearms; move through a comfortable range.",
+              muscles: {"primary":["m-forearms"],"secondary":[]},
+            },
+          ],
+        },
       };
 
       // ۲. آرایه زمان‌بندی برنامه‌ها
       const programTimeline = [
         { startDate: "1405-04-01", programId: "program_1" },
         { startDate: "1405-05-17", programId: "program_2" },
+        { startDate: "1405-09-09", programId: "program_3" },
       ];
 
       // ۳. تابع هوشمند برای تشخیص برنامه فعال
@@ -2285,6 +2501,24 @@
       };
 
       function getRoutineGuides(routineType) {
+        if (getActiveWorkoutData(selectedDateStr) === workoutPrograms.program_3) {
+          const warmups = {
+            push: "باز کردن کش روبه‌رو ۲×۱۵، چرخش خارجی شانه با کش ۱×۱۲ هر دست، شنای کتف ۱×۱۰. برای پرس سینه ۲ تا ۳ ست با وزنهٔ افزایشی اجرا کن.",
+            pull: "بارفیکس کتف ۱×۸–۱۰، لت دست‌صاف سبک با کش ۱×۱۵، چرخش مچ ۱۵–۲۰ ثانیه هر طرف و باز و بسته کردن دست ۲۰ بار. سپس یک ست سبک لت ۱۲–۱۵ تکرار.",
+            legs: "اسکوات بدون وزنه ۲×۱۰، لانج راه‌رفتنی ۱×۸ هر پا، پل باسن ۱×۱۲، تحرک مچ پا ۱۰ هر پا و تمرین هیپ‌هینج ۱۰ تکرار. برای اسکوات و RDL ست‌های گرم‌کردنی جدا بزن.",
+          };
+          const stretches = {
+            push: "کشش سینه",
+            pull: "کشش زیربغل",
+            legs: "کشش خم‌کنندهٔ لگن و چهارسر",
+          };
+          if (warmups[routineType]) return {
+            warmup: "۴–۵ دقیقه تردمیل یا دوچرخهٔ سبک و ۲ دقیقه تحرک کنترل‌شدهٔ مفاصل.<br>" +
+              warmups[routineType] + "<br>در ست‌های کاری ۲ تا ۳ تکرار در ذخیره بگذار. استراحت حرکات اصلی ۲–۳ دقیقه و حرکات تک‌مفصلی ۶۰–۹۰ ثانیه.",
+            cooldown: "۳ دقیقه راه‌رفتن آرام، سپس " + stretches[routineType] +
+              "، ۲۰ تا ۳۰ ثانیه برای هر سمت با شدت ملایم.",
+          };
+        }
         const guides = {
           push: {
             warmup: "۱) ۴ تا ۵ دقیقه راه رفتن تند یا دوچرخه ثابت. <br>۲) چرخش کنترل‌شده شانه و دست، ۱۰ تکرار در هر جهت. <br>۳) جمع‌کردن کتف‌ها و چرخش خارجی شانه با کش، هرکدام ۱۲ تا ۱۵ تکرار. <br>۴) قبل از اولین حرکت پرس، ۲ تا ۳ ست گرم‌کردنی با وزنه سبک و افزایش تدریجی بار؛ این ست‌ها را تا ناتوانی انجام نده.",
@@ -2357,13 +2591,15 @@
             const prior = priorSets[s-1];
             const priorLabel = ex.type === "time" ? (prior ? `${prior.min||0}m ${prior.sec||0}s` : "—") : ex.type === "rep-only" ? (prior ? `${prior.r||"—"} reps` : "—") : (prior ? `${prior.w||"—"} kg × ${prior.r||"—"} reps` : "—");
             if (ex.type === "time") {
+              const savedWeight = savedSets[s - 1]?.w ?? "";
+              const priorWeight = ex.trackLoad && prior?.w ? ` · ${prior.w} kg/hand` : "";
               const savedMin = savedSets[s - 1]?.min || "";
               const savedSec = savedSets[s - 1]?.sec || "";
               setInputsHtml += `
                                   <div class="set-row">
                                       <span>Set ${s}</span>
-                                      <div class="set-input-wrap"><input type="number" id="min-${ex.id}-${s}" placeholder="min" value="${savedMin}"><small class="previous-set">Last: ${priorLabel}</small></div>
-                                      <div class="set-input-wrap"><input type="number" id="sec-${ex.id}-${s}" placeholder="sec" value="${savedSec}"></div>
+                                      <div class="set-input-wrap"><input type="number" id="min-${ex.id}-${s}" placeholder="min" value="${savedMin}"><small class="previous-set">Last: ${priorLabel}${priorWeight}</small></div>
+                                      <div class="set-input-wrap"><input type="number" id="sec-${ex.id}-${s}" placeholder="sec" value="${savedSec}">${ex.trackLoad ? `<input type="number" min="0" step="any" id="w-${ex.id}-${s}" placeholder="kg/hand" aria-label="Weight per hand" value="${savedWeight}">` : ""}</div>
                                   </div>
                               `;
             } else if (ex.type === "rep-only") {
@@ -2486,8 +2722,8 @@
               if (ex.type === "time") {
                 const min = document.getElementById(`min-${ex.id}-${s}`).value;
                 const sec = document.getElementById(`sec-${ex.id}-${s}`).value;
-                if (min || sec)
-                  logData.exercises[ex.id].push({ min: min, sec: sec });
+                const w = ex.trackLoad ? document.getElementById(`w-${ex.id}-${s}`).value : "";
+                if (min || sec || w) logData.exercises[ex.id].push(w ? { min, sec, w } : { min, sec });
               } else if (ex.type === "rep-only") {
                 const r = document.getElementById(`r-${ex.id}-${s}`).value;
                 if (r) logData.exercises[ex.id].push({ r: r });
@@ -2878,7 +3114,7 @@
             const prior = priorLog?.[setNo - 1];
             let priorLabel = "داده‌ای ثبت نشده";
             if (prior) {
-              if (ex.type === "time") priorLabel = `${prior.min || 0} دقیقه و ${prior.sec || 0} ثانیه`;
+              if (ex.type === "time") priorLabel = `${prior.min || 0} دقیقه و ${prior.sec || 0} ثانیه${ex.trackLoad && prior.w ? `، ${prior.w} کیلوگرم در هر دست` : ""}`;
               else if (ex.type === "rep-only") priorLabel = `${prior.r ?? "—"} تکرار`;
               else priorLabel = `${prior.w ?? "—"} کیلوگرم × ${prior.r ?? "—"} تکرار`;
             }
@@ -2889,7 +3125,8 @@
               const minEl = document.getElementById(`min-${ex.id}-${setNo}`);
               const secEl = document.getElementById(`sec-${ex.id}-${setNo}`);
               if ((minEl?.value || "") !== "" || (secEl?.value || "") !== "") {
-                currentLabel = `${minEl?.value || 0} دقیقه و ${secEl?.value || 0} ثانیه`;
+                const weight = ex.trackLoad ? document.getElementById(`w-${ex.id}-${setNo}`)?.value : "";
+                currentLabel = `${minEl?.value || 0} دقیقه و ${secEl?.value || 0} ثانیه${weight ? `، ${weight} کیلوگرم در هر دست` : ""}`;
               }
             } else if (ex.type === "rep-only") {
               const repsEl = document.getElementById(`r-${ex.id}-${setNo}`);
