@@ -13,6 +13,7 @@
     <script src="https://cdn.jsdelivr.net/npm/jalaali-js/dist/jalaali.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
     <style>
       :root {
         --bg-color: #121212;
@@ -409,7 +410,15 @@
     </style>
   </head>
   <body>
-    <div class="container">
+    <section class="container" aria-label="Workout connection">
+      <div class="card" id="workout-connection">
+        <p id="workout-sync-status" role="status" hidden></p>
+        <button type="button" id="workout-retry" hidden>Retry connection</button>
+        <button type="button" id="workout-import" hidden>Import existing Firebase data</button>
+        <button type="button" id="workout-backup" hidden>Back up to Firebase</button>
+      </div>
+    </section>
+    <div class="container" id="workout-app" hidden>
       <div id="loading">⏳ Syncing...</div>
       <h3>🗓️ Training Calendar</h3>
 
@@ -1311,28 +1320,68 @@
     </div>
 
     <script type="module">
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-      import {
-        getFirestore,
-        doc,
-        setDoc,
-        getDoc,
-        collection,
-        getDocs,
-        deleteDoc,
-      } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+      const workoutEndpoint =
+        "https://ahhimyiylttpuficibut.supabase.co/functions/v1/workout-data";
+      const workoutKeyStorage = "workout-device-key";
+      const syncStatus = document.getElementById("workout-sync-status");
+      const retryButton = document.getElementById("workout-retry");
+      const importButton = document.getElementById("workout-import");
+      const backupButton = document.getElementById("workout-backup");
+      const workoutApp = document.getElementById("workout-app");
 
-      const firebaseConfig = {
-        apiKey: "AIzaSyBC_NPNDbO0E9SMROfMlmlgYh54Eb_YpJs",
-        authDomain: "workouttracker-bee8d.firebaseapp.com",
-        projectId: "workouttracker-bee8d",
-        storageBucket: "workouttracker-bee8d.firebasestorage.app",
-        messagingSenderId: "759044419558",
-        appId: "1:759044419558:web:af645ff69336f3a102f027",
-      };
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const deviceKey = fragment.get("workout-key");
+      if (/^[0-9a-f]{64}$/.test(deviceKey ?? "")) {
+        localStorage.setItem(workoutKeyStorage, deviceKey);
+        history.replaceState(null, "", location.pathname + location.search);
+      }
 
-      const app = initializeApp(firebaseConfig);
-      const db = getFirestore(app);
+      function showSyncStatus(message) {
+        syncStatus.hidden = !message;
+        syncStatus.textContent = message;
+      }
+
+      async function workoutRequest(action, fields = {}) {
+        const key = localStorage.getItem(workoutKeyStorage);
+        if (!key) throw Object.assign(new Error("Device access required"), { code: "access" });
+        const response = await fetch(workoutEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Workout-Key": key },
+          body: JSON.stringify({ action, ...fields }),
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) throw Object.assign(new Error("Workout request failed"), { code: result.error });
+        return result;
+      }
+
+      function summarizeCounts({ daily_logs, totals }) {
+        return `${daily_logs} workout days and ${totals} totals documents`;
+      }
+
+      async function runTransfer(button, action) {
+        button.disabled = true;
+        showSyncStatus(action === "import" ? "Importing from Firebase…" : "Backing up to Firebase…");
+        try {
+          const result = await workoutRequest(action);
+          if (action === "import") {
+            await initializeWorkout();
+            if (!workoutApp.hidden) showSyncStatus(`Imported ${summarizeCounts(result.counts)}.`);
+          } else {
+            const date = new Date(result.createdAt).toLocaleString();
+            showSyncStatus(`Firebase backup saved on ${date} (${summarizeCounts(result.counts)}).`);
+          }
+        } catch (error) {
+          showSyncStatus(error.code === "firebase_setup"
+            ? "Firebase server access needs to be configured."
+            : "Transfer failed. Please retry.");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      importButton.onclick = () => runTransfer(importButton, "import");
+      backupButton.onclick = () => runTransfer(backupButton, "backup");
 
       // ۱. مخزن تمام برنامه‌های ورزشی شما
       // به تمام حرکات، ویژگی‌های اختصاصی infoDesc (نکته فارسی متفاوت) و infoVideo (لینک ویدیو) اضافه شد.
@@ -1974,14 +2023,40 @@
       window.exerciseProgressChart = null;
       window.currentActiveExId = null;
 
-      window.onload = async () => {
-        showLoading(true);
-        await fetchAllData();
-        renderCalendar();
-        await selectDate(todayJ.jy, todayJ.jm, todayJ.jd);
-        renderChart();
-        showLoading(false);
-      };
+      let dayLoadVersion = 0;
+      let loadedDay;
+      let savingDay = false;
+      const saveButton = document.getElementById("btn-save-main");
+
+      async function initializeWorkout() {
+        retryButton.hidden = true;
+        importButton.hidden = true;
+        backupButton.hidden = true;
+        showSyncStatus("Connecting to Workout…");
+        try {
+          const snapshot = await workoutRequest("snapshot");
+          if (!snapshot.state) {
+            importButton.hidden = false;
+            showSyncStatus("Import your existing Firebase history to start using Supabase.");
+            return;
+          }
+          workoutApp.hidden = false;
+          backupButton.hidden = false;
+          applySnapshot(snapshot);
+          renderCalendar();
+          await selectDate(todayJ.jy, todayJ.jm, todayJ.jd, snapshot);
+          renderChart();
+          showSyncStatus("");
+        } catch (error) {
+          retryButton.hidden = error.code === "access";
+          showSyncStatus(error.code === "access"
+            ? "Open your private Workout link to use this browser."
+            : "Could not connect to Workout. Please retry.");
+        }
+      }
+
+      retryButton.onclick = initializeWorkout;
+      window.addEventListener("load", initializeWorkout);
 
       function showLoading(show) {
         document.getElementById("loading").style.display = show
@@ -1989,72 +2064,78 @@
           : "none";
       }
 
-      async function recalculatePRs() {
-        let newPrs = {};
-        try {
-          const logsSnapshot = await getDocs(collection(db, "daily_logs"));
-          logsSnapshot.forEach((doc) => {
-            const data = doc.data();
-            if (data.exercises) {
-              for (const [exId, sets] of Object.entries(data.exercises)) {
-                let exType = "weight-rep";
-                for (const progKey in workoutPrograms) {
-                  const prog = workoutPrograms[progKey];
-                  for (const cat in prog) {
-                    const found = prog[cat].find((e) => e.id === exId);
-                    if (found) {
-                      exType = found.type;
-                      break;
-                    }
+      function calculatePRs(logs) {
+        const newPrs = Object.create(null);
+        Object.values(logs).forEach((data) => {
+          if (data.exercises) {
+            for (const [exId, sets] of Object.entries(data.exercises)) {
+              let exType = "weight-rep";
+              for (const progKey in workoutPrograms) {
+                const prog = workoutPrograms[progKey];
+                for (const cat in prog) {
+                  const found = prog[cat].find((e) => e.id === exId);
+                  if (found) {
+                    exType = found.type;
+                    break;
                   }
                 }
-                sets.forEach((set) => {
-                  if (exType === "time") {
-                    const totalSec =
-                      (parseFloat(set.min) || 0) * 60 +
-                      (parseFloat(set.sec) || 0);
-                    if (totalSec > (newPrs[exId] || 0)) newPrs[exId] = totalSec;
-                  } else if (exType === "rep-only") {
-                    const r = parseFloat(set.r) || 0;
-                    if (r > (newPrs[exId] || 0)) newPrs[exId] = r;
-                  } else {
-                    const w = parseFloat(set.w) || 0;
-                    if (w > (newPrs[exId] || 0)) newPrs[exId] = w;
-                  }
-                });
               }
-            }
-          });
-          globalPrs = newPrs;
-          await setDoc(doc(db, "totals", "prs"), globalPrs);
-        } catch (e) {
-          console.error(e);
-        }
-      }
-
-      async function fetchAllData() {
-        try {
-          const prSnap = await getDoc(doc(db, "totals", "prs"));
-          if (prSnap.exists()) globalPrs = prSnap.data();
-
-          const logsSnapshot = await getDocs(collection(db, "daily_logs"));
-          savedDatesList = [];
-          window.weightHistory = [];
-          window.workoutLogHistory = {};
-
-          logsSnapshot.forEach((doc) => {
-            savedDatesList.push(doc.id);
-            const data = doc.data();
-            window.workoutLogHistory[doc.id] = data;
-            if (data.bodyWeight) {
-              window.weightHistory.push({
-                date: doc.id,
-                weight: parseFloat(data.bodyWeight),
+              sets.forEach((set) => {
+                if (exType === "time") {
+                  const totalSec =
+                    (parseFloat(set.min) || 0) * 60 +
+                    (parseFloat(set.sec) || 0);
+                  if (totalSec > (newPrs[exId] || 0)) newPrs[exId] = totalSec;
+                } else if (exType === "rep-only") {
+                  const r = parseFloat(set.r) || 0;
+                  if (r > (newPrs[exId] || 0)) newPrs[exId] = r;
+                } else {
+                  const w = parseFloat(set.w) || 0;
+                  if (w > (newPrs[exId] || 0)) newPrs[exId] = w;
+                }
               });
             }
-          });
-        } catch (e) {
-          console.error(e);
+          }
+        });
+        return newPrs;
+      }
+
+      function applySnapshot(snapshot) {
+        globalPrs = snapshot.totals.prs ?? {};
+        savedDatesList = Object.keys(snapshot.daily_logs);
+        window.workoutLogHistory = snapshot.daily_logs;
+        window.weightHistory = Object.entries(snapshot.daily_logs)
+          .filter(([, data]) => data.bodyWeight)
+          .map(([date, data]) => ({ date, weight: parseFloat(data.bodyWeight) }));
+      }
+
+      function comparableJSON(value) {
+        return JSON.stringify(value, (_, item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+          return Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]));
+        });
+      }
+
+      async function saveDay(day, data) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const snapshot = await workoutRequest("snapshot");
+          if (comparableJSON(snapshot.daily_logs[day] ?? null) !== comparableJSON(loadedDay)) {
+            throw Object.assign(new Error("Workout day has changed"), { code: "stale_day" });
+          }
+          const logs = { ...snapshot.daily_logs };
+          if (data === null) delete logs[day];
+          else logs[day] = data;
+          try {
+            const prs = calculatePRs(logs);
+            await workoutRequest("save", { day, data, prs, expectedLogs: snapshot.daily_logs });
+            snapshot.daily_logs = logs;
+            snapshot.totals.prs = prs;
+            applySnapshot(snapshot);
+            loadedDay = data;
+            return;
+          } catch (error) {
+            if (error.code !== "conflict" || attempt === 2) throw error;
+          }
         }
       }
 
@@ -2103,7 +2184,11 @@
         renderCalendar();
       };
 
-      window.selectDate = async (y, m, d) => {
+      window.selectDate = async (y, m, d, initialSnapshot) => {
+        if (savingDay) return;
+        const version = ++dayLoadVersion;
+        saveButton.disabled = true;
+        loadedDay = undefined;
         selectedDateStr = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         document.getElementById("selected-date-title").innerText =
           `Date: ${y}/${m}/${d}`;
@@ -2131,19 +2216,21 @@
         currentRoutine = "";
 
         try {
-          const daySnap = await getDoc(doc(db, "daily_logs", selectedDateStr));
-          if (daySnap.exists()) {
-            const dayData = daySnap.data();
-            if (dayData.bodyWeight)
-              document.getElementById("daily-body-weight").value =
-                dayData.bodyWeight;
-            if (dayData.routine)
-              window.selectRoutine(dayData.routine, dayData.exercises);
-          }
-        } catch (e) {
-          console.error(e);
+          const date = selectedDateStr;
+          const snapshot = initialSnapshot ?? await workoutRequest("snapshot");
+          if (version !== dayLoadVersion) return;
+          applySnapshot(snapshot);
+          loadedDay = snapshot.daily_logs[date] ?? null;
+          if (loadedDay?.bodyWeight)
+            document.getElementById("daily-body-weight").value = loadedDay.bodyWeight;
+          if (loadedDay?.routine)
+            window.selectRoutine(loadedDay.routine, loadedDay.exercises);
+          saveButton.disabled = false;
+        } catch (error) {
+          if (version === dayLoadVersion) alert("Could not load this day. Select it again to retry.");
+        } finally {
+          if (version === dayLoadVersion) showLoading(false);
         }
-        showLoading(false);
       };
 
       window.updateAnatomyMap = (exId) => {
@@ -2362,73 +2449,69 @@
       };
 
       window.saveTodayWorkout = async () => {
+        if (loadedDay === undefined || savingDay) return;
+        savingDay = true;
+        saveButton.disabled = true;
         showLoading(true);
 
-        if (currentRoutine === "rest") {
-          try {
-            await deleteDoc(doc(db, "daily_logs", selectedDateStr));
-            await recalculatePRs();
-            await fetchAllData();
+        try {
+          if (currentRoutine === "rest") {
+            await saveDay(selectedDateStr, null);
             renderCalendar();
             renderChart();
             document.getElementById("daily-body-weight").value = "";
             document.getElementById("workout-section").style.display = "none";
-            document
-              .querySelectorAll(".routine-btn")
-              .forEach((b) => b.classList.remove("active"));
+            document.querySelectorAll(".routine-btn").forEach((button) => button.classList.remove("active"));
             alert("Day data cleared and PRs updated! 🔄");
-          } catch (e) {
-            alert("Error clearing data.");
+            return;
           }
-          showLoading(false);
-          return;
-        }
 
-        let logData = {
-          routine: currentRoutine,
-          bodyWeight:
-            document.getElementById("daily-body-weight").value || null,
-          exercises: {},
-        };
+          let logData = {
+            routine: currentRoutine,
+            bodyWeight:
+              document.getElementById("daily-body-weight").value || null,
+            exercises: {},
+          };
 
-        const activeData = getActiveWorkoutData(selectedDateStr);
-        const exercises = activeData[currentRoutine] || [];
+          const activeData = getActiveWorkoutData(selectedDateStr);
+          const exercises = activeData[currentRoutine] || [];
 
-        exercises.forEach((ex) => {
-          logData.exercises[ex.id] = [];
-          const priorDate = savedDatesList.filter(d => d < selectedDateStr && window.workoutLogHistory[d]?.exercises?.[ex.id]).sort().pop();
-          const priorSets = priorDate ? (window.workoutLogHistory[priorDate].exercises[ex.id] || []) : [];
-          for (let s = 1; s <= ex.sets; s++) {
-            const prior = priorSets[s-1];
-            const priorLabel = ex.type === "time" ? (prior ? `${prior.min||0}m ${prior.sec||0}s` : "—") : ex.type === "rep-only" ? (prior ? `${prior.r||"—"} reps` : "—") : (prior ? `${prior.w||"—"} kg × ${prior.r||"—"} reps` : "—");
-            if (ex.type === "time") {
-              const min = document.getElementById(`min-${ex.id}-${s}`).value;
-              const sec = document.getElementById(`sec-${ex.id}-${s}`).value;
-              if (min || sec)
-                logData.exercises[ex.id].push({ min: min, sec: sec });
-            } else if (ex.type === "rep-only") {
-              const r = document.getElementById(`r-${ex.id}-${s}`).value;
-              if (r) logData.exercises[ex.id].push({ r: r });
-            } else {
-              const w = document.getElementById(`w-${ex.id}-${s}`).value;
-              const r = document.getElementById(`r-${ex.id}-${s}`).value;
-              if (w || r) logData.exercises[ex.id].push({ w: w, r: r });
+          exercises.forEach((ex) => {
+            logData.exercises[ex.id] = [];
+            const priorDate = savedDatesList.filter(d => d < selectedDateStr && window.workoutLogHistory[d]?.exercises?.[ex.id]).sort().pop();
+            const priorSets = priorDate ? (window.workoutLogHistory[priorDate].exercises[ex.id] || []) : [];
+            for (let s = 1; s <= ex.sets; s++) {
+              const prior = priorSets[s-1];
+              const priorLabel = ex.type === "time" ? (prior ? `${prior.min||0}m ${prior.sec||0}s` : "—") : ex.type === "rep-only" ? (prior ? `${prior.r||"—"} reps` : "—") : (prior ? `${prior.w||"—"} kg × ${prior.r||"—"} reps` : "—");
+              if (ex.type === "time") {
+                const min = document.getElementById(`min-${ex.id}-${s}`).value;
+                const sec = document.getElementById(`sec-${ex.id}-${s}`).value;
+                if (min || sec)
+                  logData.exercises[ex.id].push({ min: min, sec: sec });
+              } else if (ex.type === "rep-only") {
+                const r = document.getElementById(`r-${ex.id}-${s}`).value;
+                if (r) logData.exercises[ex.id].push({ r: r });
+              } else {
+                const w = document.getElementById(`w-${ex.id}-${s}`).value;
+                const r = document.getElementById(`r-${ex.id}-${s}`).value;
+                if (w || r) logData.exercises[ex.id].push({ w: w, r: r });
+              }
             }
-          }
-        });
+          });
 
-        try {
-          await setDoc(doc(db, "daily_logs", selectedDateStr), logData);
-          await recalculatePRs();
-          await fetchAllData();
+          await saveDay(selectedDateStr, logData);
           renderCalendar();
           renderChart();
           alert("Workout Details & Weight Saved! 💪");
-        } catch (e) {
-          alert("Error saving data.");
-          console.error(e);
+        } catch (error) {
+          alert(error.code === "stale_day"
+            ? "This day changed on another device. Select the day again before saving."
+            : "Could not save your changes. Please retry.");
+        } finally {
+          savingDay = false;
+          saveButton.disabled = false;
+          showLoading(false);
         }
-        showLoading(false);
       };
 
       function shiftWeightChart(direction) {
@@ -2534,15 +2617,11 @@
 
         showLoading(true);
         try {
-          const logsSnapshot = await getDocs(collection(db, "daily_logs"));
+          const { daily_logs } = await workoutRequest("snapshot");
           let exportText = `گزارش تمرینات ورزشی از ${startDate} تا ${endDate}:\n\n`;
-          let logs = [];
-
-          logsSnapshot.forEach((doc) => {
-            if (doc.id >= startDate && doc.id <= endDate) {
-              logs.push({ date: doc.id, data: doc.data() });
-            }
-          });
+          const logs = Object.entries(daily_logs)
+            .filter(([date]) => date >= startDate && date <= endDate)
+            .map(([date, data]) => ({ date, data }));
 
           logs.sort((a, b) => a.date.localeCompare(b.date));
 
@@ -2841,11 +2920,10 @@
 
       let GEMINI_API_KEY = localStorage.getItem("MY_GEMINI_KEY");
 
-      if (!GEMINI_API_KEY) {
-        GEMINI_API_KEY = prompt("لطفاً کلید Gemini API خود را وارد کنید:");
-        if (GEMINI_API_KEY) {
-          localStorage.setItem("MY_GEMINI_KEY", GEMINI_API_KEY.trim());
-        }
+      function escapeChatText(text) {
+        const element = document.createElement("div");
+        element.textContent = text;
+        return element.innerHTML;
       }
 
       let conversationHistory = [];
@@ -2856,10 +2934,15 @@
         const userText = inputEl.value.trim();
 
         if (!userText) return;
+        if (!GEMINI_API_KEY) {
+          GEMINI_API_KEY = prompt("لطفاً کلید Gemini API خود را وارد کنید:")?.trim();
+          if (!GEMINI_API_KEY) return;
+          localStorage.setItem("MY_GEMINI_KEY", GEMINI_API_KEY);
+        }
 
         historyEl.innerHTML += `
                 <div style="align-self: flex-end; background: #2e7d32; padding: 8px 12px; border-radius: 8px; border-top-right-radius: 0; color: white; max-width: 85%; direction: rtl; text-align: right;">
-                  ${userText}
+                  ${escapeChatText(userText)}
                 </div>`;
         inputEl.value = "";
         historyEl.scrollTop = historyEl.scrollHeight;
@@ -2911,7 +2994,7 @@
               parts: [{ text: aiText }],
             });
 
-            const htmlText = marked.parse(aiText);
+            const htmlText = DOMPurify.sanitize(marked.parse(aiText));
 
             const msgId = "ai-msg-" + Date.now();
             historyEl.innerHTML += `
@@ -2925,7 +3008,7 @@
             console.error("Gemini API Error Detail:", data);
             const errMsgg =
               data.error?.message || "خطا در دریافت پاسخ از هوش مصنوعی.";
-            historyEl.innerHTML += `<div style="align-self: flex-start; color: #ff4444; font-size: 12px; direction: rtl; text-align: right;">❌ ${errMsgg}</div>`;
+            historyEl.innerHTML += `<div style="align-self: flex-start; color: #ff4444; font-size: 12px; direction: rtl; text-align: right;">❌ ${escapeChatText(errMsgg)}</div>`;
             conversationHistory.pop();
           }
         } catch (error) {
