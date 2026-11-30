@@ -250,6 +250,17 @@
         justify-content: space-between;
         align-items: flex-start;
       }
+      .exercise-header-actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 6px;
+      }
+      .exercise-header-actions .exercise-rest {
+        font-size: 11px;
+        white-space: nowrap;
+        padding: 3px 6px;
+      }
       .info-icon {
         display: inline-flex;
         align-items: center;
@@ -2749,12 +2760,14 @@
                               <div class="ex-header">
                                   <div class="ex-header-top">
                                     <span class="ex-title">${ex.name}</span>
-                                    <span class="info-icon" onclick="event.stopPropagation(); window.openExerciseInfo('${ex.id}')">❕</span>
+                                    <div class="exercise-header-actions" dir="ltr">
+                                      <button type="button" class="exercise-rest" onclick="event.stopPropagation(); window.openTimer(${getExerciseRest(ex)})">Rest · ${getExerciseRest(ex)} s</button>
+                                      <span class="info-icon" onclick="event.stopPropagation(); window.openExerciseInfo('${ex.id}')">❕</span>
+                                    </div>
                                   </div>
                                   <span class="ex-target">🎯 Target: ${ex.target}</span>
                                   <span class="pr-info">${prText}</span>
                               </div>
-                              <button type="button" class="exercise-rest" onclick="event.stopPropagation(); window.openTimer(${getExerciseRest(ex)})">Rest · ${getExerciseRest(ex)} s</button>
                               ${setInputsHtml}
                               ${alternatives}
                               <div class="ex-note">💡 Focus: ${ex.note}</div>
@@ -3389,7 +3402,6 @@
   <div id="exercise-progress-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:3000;align-items:center;justify-content:center;padding:14px;box-sizing:border-box">
   <div class="card" style="width:100%;max-width:650px;max-height:90vh;overflow:auto">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="exercise-progress-title">پیشرفت حرکت</h2><button onclick="window.closeExerciseProgress()" style="background:#444;color:white;border:0;border-radius:8px;padding:8px 12px">✕</button></div>
-    <p id="exercise-progress-method" dir="rtl" style="color:#bbb;font-size:.85rem" hidden></p>
     <div class="chart-container"><canvas id="exerciseProgressChart"></canvas></div>
     <p id="exercise-progress-empty" style="display:none;color:#aaa;text-align:center">برای این حرکت هنوز داده‌ی ثبت‌شده‌ای وجود ندارد.</p>
   </div>
@@ -3425,16 +3437,26 @@ window.openExerciseProgress = (exerciseId, name, type, estimateStrength, trackLo
   document.getElementById("exercise-progress-title").textContent = "📈 " + name;
   document.getElementById("exercise-progress-modal").style.display = "flex";
   document.getElementById("exercise-progress-empty").style.display = rows.length ? "none" : "block";
-  const method = document.getElementById("exercise-progress-method");
-  method.hidden = !estimateStrength || !rows.length;
-  method.textContent = rows.some((row) => row.estimate !== null)
-    ? "e1RM با فرمول Epley برای ست‌های ۱ تا ۱۰ تکراری محاسبه می‌شود. برای مقایسه، فرم و میزان تلاش مشابه را در نظر بگیر."
-    : "برای برآورد e1RM، یک ست ۱ تا ۱۰ تکراری با وزنهٔ ثبت‌شده لازم است.";
   if (window.exerciseProgressChart) {
     window.exerciseProgressChart.destroy();
     window.exerciseProgressChart = null;
   }
   if (!rows.length) return;
+
+  const monthNames = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",];
+  const monthGroups = [];
+  for (const [index, row] of rows.entries()) {
+    const month = row.label.slice(0, 7);
+    const group = monthGroups.at(-1);
+    if (group?.month === month) group.last = index;
+    else monthGroups.push({ month, first: index, last: index });
+  }
+  const spansYears = monthGroups[0].month.slice(0, 4) !== monthGroups.at(-1).month.slice(0, 4);
+  const monthTicks = new Map(monthGroups.map(({ month, first, last }) => {
+    const [year, number] = month.split("-");
+    const name = monthNames[Number(number) - 1] ?? month;
+    return [Math.floor((first + last) / 2), spansYears ? `${name} ${year}` : name];
+  }));
 
   const performanceLabel = isTimed ? "Time (s)" : "Reps";
   const weightLabel = trackLoad ? "Weight per hand (kg)" : assisted ? "Assistance (kg)" : "Weight (kg)";
@@ -3442,16 +3464,16 @@ window.openExerciseProgress = (exerciseId, name, type, estimateStrength, trackLo
   const datasets = [{
     label: performanceLabel, data: rows.map((row) => row.performance),
     borderColor: hasWeight ? "rgba(66,165,245,.42)" : "#42a5f5",
-    yAxisID: "performance", pointRadius: 2, order: 1,
+    yAxisID: "performance", order: 1,
   }];
   if (hasWeight) datasets.push({
     label: weightLabel, data: rows.map((row) => row.load),
-    borderColor: "rgba(255,152,0,.45)", yAxisID: "load", pointRadius: 2, order: 1,
+    borderColor: "rgba(255,152,0,.45)", yAxisID: "load", order: 1,
   });
   if (rows.some((row) => row.estimate !== null)) datasets.push({
     label: "Estimated 1RM (kg)", data: rows.map((row) => row.estimate),
     borderColor: "#f4dc72", backgroundColor: "#f4dc72", borderWidth: 3,
-    yAxisID: "load", pointRadius: 3, spanGaps: true, order: 0,
+    yAxisID: "load", spanGaps: true, order: 0,
   });
   if (rows.some((row) => row.volume !== null)) datasets.push({
     label: "Volume (kg × reps)", data: rows.map((row) => row.volume),
@@ -3463,10 +3485,21 @@ window.openExerciseProgress = (exerciseId, name, type, estimateStrength, trackLo
     data: { labels: rows.map((row) => row.label), datasets },
     options: {
       responsive: true, maintainAspectRatio: false,
+      elements: { point: { radius: 0, hoverRadius: 0 } },
       interaction: { mode: "index", intersect: false },
       plugins: { legend: { labels: { color: "#eee" } } },
       scales: {
-        x: { ticks: { color: "#aaa", maxRotation: 60 }, grid: { display: false } },
+        x: {
+          afterBuildTicks: (axis) => {
+            axis.ticks = axis.ticks.filter((tick) => monthTicks.has(tick.value));
+          },
+          ticks: {
+            color: "#aaa",
+            maxRotation: 0,
+            callback: (index) => monthTicks.get(index),
+          },
+          grid: { display: false },
+        },
         load: { type: "linear", display: hasWeight, position: "left", title: { display: true, text: weightLabel } },
         performance: { type: "linear", position: hasWeight ? "right" : "left", title: { display: true, text: performanceLabel }, grid: { drawOnChartArea: !hasWeight } },
         volume: { type: "linear", display: false },
